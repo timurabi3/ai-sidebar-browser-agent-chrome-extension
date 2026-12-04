@@ -10,8 +10,8 @@
   <img alt="8 providers" src="https://img.shields.io/badge/providers-8%2B-a78bfa.svg?style=flat-square">
 </p>
 
-<h1 align="center">AI Sidebar — Browser Agent</h1>
-<p align="center"><b>An AI side panel for Chrome that works on the page you're actually looking at.</b><br>
+<h1 align="center">AI Sidebar — Browser Agent Chrome Extension</h1>
+<p align="center"><b>An open-source AI browser agent for Chrome: a side panel that works on the page you're actually looking at.</b><br>
 It reads what's on screen, and it can click, type, scroll and navigate for you. Same job as the big-name browser agents — but <i>you</i> pick the model.</p>
 
 <p align="center">
