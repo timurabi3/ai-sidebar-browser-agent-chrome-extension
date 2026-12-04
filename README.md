@@ -15,6 +15,10 @@
 It reads what's on screen, and it can click, type, scroll and navigate for you. Same job as the big-name browser agents — but <i>you</i> pick the model.</p>
 
 <p align="center">
+  <img src="assets/showcase/hero-chrome-side-panel.jpg" width="100%" alt="AI Sidebar Chrome extension docked in Chrome's side panel next to Hacker News, with the model picker listing OpenRouter, OpenAI and Anthropic models" />
+</p>
+
+<p align="center">
   <img src="screenshots/empty-state.png" width="30%" alt="AI Sidebar empty state" />
   <img src="screenshots/model-picker.png" width="30%" alt="Model picker with providers" />
   <img src="screenshots/settings.png" width="30%" alt="Settings and API connectors" />
