@@ -52,16 +52,29 @@ Plus any **OpenAI-compatible** server: Ollama, LM Studio, vLLM — anything you 
 
 > 🔒 API keys stay in Chrome's local storage and only the extension's background worker uses them. They never get sent to web pages. Details in [PRIVACY.md](PRIVACY.md).
 
-## Install
+## Install (one-liner)
 
-Node 22+, then:
+Download and unpack the prebuilt Chrome extension (no Node.js or build step required):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/timurabi3/ai-sidebar-browser-agent-chrome-extension/main/install.sh | bash
+```
+
+Or download [`ai-sidebar-chrome-extension.zip`](https://github.com/timurabi3/ai-sidebar-browser-agent-chrome-extension/releases/latest/download/ai-sidebar-chrome-extension.zip) from Releases.
+
+Then open `chrome://extensions`, flip on **Developer mode**, hit **Load unpacked**, and select `~/Downloads/ai-sidebar`. Click the toolbar icon to open the side panel.
+
+<details>
+<summary><b>Build from source (Node 22+)</b></summary>
 
 ```bash
 npm install
 npm run build
 ```
 
-Open `chrome://extensions`, flip on **Developer mode**, hit **Load unpacked**, and point it at the `dist/` folder. Click the toolbar icon to open the side panel.
+Then load the `dist/` folder via **Load unpacked**.
+
+</details>
 
 ## Stack
 
