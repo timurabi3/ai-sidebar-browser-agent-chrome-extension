@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { sendSettingsRpc } from '../lib/messaging';
 import { ChatView } from './components/ChatView';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -24,13 +24,22 @@ export default function App() {
 
   // Model selection writes through the settings RPC, then refreshes port state so
   // the redacted snapshot (active model + configured providers) updates.
+  const lastSelection = useRef(0);
+  const [modelError, setModelError] = useState(false);
   const onSelectModel = useCallback(
     async (providerId: string, modelId: string) => {
-      await sendSettingsRpc({
-        type: 'settings:update',
-        patch: { activeProviderId: providerId, activeModelId: modelId },
-      });
-      actions.refresh();
+      const id = ++lastSelection.current;
+      try {
+        const response = await sendSettingsRpc({
+          type: 'settings:update',
+          patch: { activeProviderId: providerId, activeModelId: modelId },
+        });
+        if (id !== lastSelection.current) return;
+        if (response.ok) actions.refresh();
+        setModelError(!response.ok);
+      } catch {
+        if (id === lastSelection.current) setModelError(true);
+      }
     },
     [actions],
   );
@@ -64,7 +73,7 @@ export default function App() {
       activeModelId={state.settings.activeModelId}
       configured={state.configured}
       busy={state.busy}
-      error={state.error}
+      error={modelError ? 'Could not confirm the model change. Choose a model again to retry.' : state.error}
       onSend={actions.send}
       onStop={actions.stop}
       onNewConversation={actions.newConversation}
@@ -73,7 +82,7 @@ export default function App() {
       onAttach={actions.attachPage}
       onSelectModel={onSelectModel}
       onOpenSettings={() => setView('settings')}
-      onDismissError={actions.dismissError}
+      onDismissError={modelError ? () => setModelError(false) : actions.dismissError}
     />
   );
 }
