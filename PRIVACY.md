@@ -1,6 +1,6 @@
 # AI Sidebar privacy
 
-Updated 28 December 2026 for version 1.0.2.
+Updated 28 December 2026 for version 1.0.3.
 
 AI Sidebar is a Chrome extension. You choose the AI service or local model
 that receives your requests. The extension has no intermediary server,
