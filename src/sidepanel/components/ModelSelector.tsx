@@ -14,6 +14,7 @@ interface Props {
 export function ModelSelector({ activeProviderId, activeModelId, configured, onSelect }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const activeProvider = PROVIDERS.find((p) => p.id === activeProviderId);
   const activeModel = activeProvider?.models.find((m) => m.id === activeModelId);
@@ -24,19 +25,35 @@ export function ModelSelector({ activeProviderId, activeModelId, configured, onS
     const onDocClick = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
     document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onEscape);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onEscape);
+    };
   }, [open]);
 
   return (
     <div ref={rootRef} className="relative">
-      <button className="model-chip" onClick={() => setOpen((v) => !v)} title="Choose model">
+      <button
+        ref={triggerRef}
+        className="model-chip"
+        onClick={() => setOpen((v) => !v)}
+        title="Choose model"
+        aria-expanded={open}
+      >
         <span className="font-medium text-fg">{label}</span>
         <ChevronDownIcon width={14} height={14} />
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-20 mt-1.5 max-h-[70vh] w-72 overflow-y-auto rounded-xl border border-border bg-bg-elevated py-1.5 shadow-panel animate-fade-in">
+        <div className="absolute left-0 top-full z-20 mt-1.5 max-h-[70vh] w-72 max-w-[calc(100vw-1.5rem)] overflow-y-auto rounded-xl border border-border bg-bg-elevated py-1.5 shadow-panel animate-fade-in">
           {PROVIDERS.map((provider) => {
             const hasKey = configured.includes(provider.id) || !provider.requiresKey;
             return (

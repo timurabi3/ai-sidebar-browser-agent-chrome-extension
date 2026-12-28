@@ -1,12 +1,14 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { PageContext } from '../../lib/types';
+import type { Draft, DraftEvent } from '../state/drafts';
 import { ArrowUpIcon, CloseIcon, PaperclipIcon, StopIcon } from './Icons';
 
 // The floating composer. Auto-grows up to a max height, sends on Enter (Shift+
 // Enter = newline). Presentational — it emits `onSend` (with an optional page
-// attachment) / `onStop` / `onAttach` and keeps the attachment chip as local
-// state until the message is sent.
+// attachment). The parent owns unsent drafts for the lifetime of the panel.
 interface Props {
+  draft: Draft;
+  onDraft: (event: DraftEvent) => void;
   busy: boolean;
   disabled?: boolean;
   placeholder?: string;
@@ -15,10 +17,8 @@ interface Props {
   onAttach: () => Promise<PageContext | null>;
 }
 
-export function Composer({ busy, disabled, placeholder, onSend, onStop, onAttach }: Props) {
-  const [value, setValue] = useState('');
-  const [attachment, setAttachment] = useState<PageContext | null>(null);
-  const [attaching, setAttaching] = useState(false);
+export function Composer({ draft, onDraft, busy, disabled, placeholder, onSend, onStop, onAttach }: Props) {
+  const { text: value, attachment, attaching } = draft;
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Auto-resize the textarea to fit its content.
@@ -31,18 +31,20 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, onAttach
 
   const attach = async () => {
     if (attaching || disabled) return;
-    setAttaching(true);
-    const ctx = await onAttach();
-    setAttaching(false);
-    if (ctx) setAttachment(ctx);
+    const request = Symbol();
+    onDraft({ type: 'attach', request });
+    try {
+      onDraft({ type: 'attached', request, context: await onAttach() });
+    } catch {
+      onDraft({ type: 'attached', request, context: null });
+    }
   };
 
   const submit = () => {
     const text = value.trim();
-    if ((!text && !attachment) || busy || disabled) return;
+    if ((!text && !attachment) || !!attaching || busy || disabled) return;
     onSend(text, attachment ?? undefined);
-    setValue('');
-    setAttachment(null);
+    onDraft({ type: 'clear' });
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -69,7 +71,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, onAttach
               </div>
               <button
                 className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-bg-input hover:text-fg"
-                onClick={() => setAttachment(null)}
+                onClick={() => onDraft({ type: 'remove' })}
                 title="Remove attachment"
                 aria-label="Remove attachment"
               >
@@ -82,10 +84,11 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, onAttach
             ref={textareaRef}
             rows={1}
             className="composer-textarea"
+            aria-label="Message"
             placeholder={placeholder ?? 'Message the browser agent…'}
             value={value}
             disabled={disabled}
-            onChange={(e) => setValue(e.target.value)}
+            onChange={(e) => onDraft({ type: 'edit', text: e.target.value })}
             onKeyDown={onKeyDown}
           />
           <div className="flex items-center justify-between">
@@ -94,7 +97,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, onAttach
                 className={`icon-btn ${attachment ? 'text-accent' : ''}`}
                 title={attaching ? 'Attaching…' : 'Attach current page'}
                 aria-label="Attach current page"
-                disabled={attaching || disabled}
+                disabled={!!attaching || disabled}
                 onClick={attach}
               >
                 <PaperclipIcon />
@@ -110,7 +113,7 @@ export function Composer({ busy, disabled, placeholder, onSend, onStop, onAttach
               <button
                 className="icon-btn bg-accent text-accent-fg hover:bg-accent-hover hover:text-accent-fg disabled:bg-bg-input disabled:text-fg-subtle"
                 onClick={submit}
-                disabled={(!value.trim() && !attachment) || disabled}
+                disabled={(!value.trim() && !attachment) || !!attaching || disabled}
                 title="Send"
                 aria-label="Send"
               >

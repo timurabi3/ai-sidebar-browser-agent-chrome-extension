@@ -23,6 +23,7 @@ import {
   getActiveConversation,
   getSettings,
   listConversations,
+  panelSettings,
   redactSettings,
   saveSettings,
   setProviderConfig,
@@ -39,6 +40,16 @@ import {
 //     worker, and the path by which the panel captures the current page.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// Content scripts interact with the current page. They do not need the
+// extension's local settings, credentials or conversation history.
+void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {
+  console.warn('[bg] Unable to restrict extension storage access.');
+});
+
+function isExtensionPage(sender?: chrome.runtime.MessageSender): boolean {
+  return sender?.id === chrome.runtime.id && !!sender.url && sender.url.startsWith(chrome.runtime.getURL('/'));
+}
+
 // Open the side panel when the toolbar icon is clicked.
 chrome.runtime.onInstalled.addListener(() => {
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch((err) => {
@@ -50,6 +61,10 @@ chrome.runtime.onInstalled.addListener(() => {
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== CHAT_PORT) return;
+  if (!isExtensionPage(port.sender)) {
+    port.disconnect();
+    return;
+  }
 
   // One in-flight turn per port; a new send, a switch, or a stop aborts the previous.
   let controller: AbortController | null = null;
@@ -174,7 +189,8 @@ chrome.runtime.onConnect.addListener((port) => {
 // ── One-shot RPCs (settings + page context) ─────────────────────────────────
 
 chrome.runtime.onMessage.addListener(
-  (msg: SettingsRpc | PageContextRpc, _sender, sendResponse) => {
+  (msg: SettingsRpc | PageContextRpc, sender, sendResponse) => {
+    if (!isExtensionPage(sender)) return false;
     if (msg.type === 'page:getContext') {
       handlePageContextRpc()
         .then(sendResponse)
@@ -185,9 +201,10 @@ chrome.runtime.onMessage.addListener(
     }
     handleSettingsRpc(msg)
       .then(sendResponse)
-      .catch((err: unknown) =>
-        sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) }),
-      );
+      .catch(() => sendResponse({
+        ok: false,
+        error: msg.type === 'settings:signIn' ? 'Sign-in did not finish. Please retry.' : 'Unable to load or save settings. Please retry.',
+      }));
     return true; // async response
   },
 );
@@ -195,19 +212,19 @@ chrome.runtime.onMessage.addListener(
 async function handleSettingsRpc(msg: SettingsRpc): Promise<SettingsRpcResponse> {
   switch (msg.type) {
     case 'settings:get':
-      return { ok: true, settings: await getSettings() };
+      return panelSettings(await getSettings());
     case 'settings:update':
-      return { ok: true, settings: await saveSettings(msg.patch) };
+      return panelSettings(await saveSettings(msg.patch));
     case 'settings:setKey':
-      return { ok: true, settings: await setProviderKey(msg.providerId, msg.apiKey) };
+      return panelSettings(await setProviderKey(msg.providerId, msg.apiKey));
     case 'settings:clearKey':
-      return { ok: true, settings: await clearProviderKey(msg.providerId) };
+      return panelSettings(await clearProviderKey(msg.providerId));
     case 'settings:setProviderConfig':
-      return { ok: true, settings: await setProviderConfig(msg.providerId, msg.config) };
+      return panelSettings(await setProviderConfig(msg.providerId, msg.config));
     case 'settings:setOAuth':
-      return { ok: true, settings: await setProviderOAuth(msg.providerId, msg.oauth) };
+      return panelSettings(await setProviderOAuth(msg.providerId, msg.oauth));
     case 'settings:clearOAuth':
-      return { ok: true, settings: await clearProviderOAuth(msg.providerId) };
+      return panelSettings(await clearProviderOAuth(msg.providerId));
     case 'settings:signIn': {
       const def = getProviderDefinition(msg.providerId);
       if (!def) return { ok: false, error: `Unknown provider "${msg.providerId}".` };
@@ -215,7 +232,7 @@ async function handleSettingsRpc(msg: SettingsRpc): Promise<SettingsRpcResponse>
         return { ok: false, error: `${def.label} does not support sign-in.` };
       }
       const tokens = await runOAuthSignIn(def.oauth, { clientId: msg.clientId });
-      return { ok: true, settings: await setProviderOAuth(msg.providerId, tokens) };
+      return panelSettings(await setProviderOAuth(msg.providerId, tokens));
     }
     default:
       return { ok: false, error: 'Unknown settings RPC.' };

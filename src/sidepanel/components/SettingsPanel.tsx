@@ -12,13 +12,18 @@ interface Props {
 }
 
 export function SettingsPanel({ onClose }: Props) {
-  const { settings, loading, error, update, setKey, clearKey, setProviderConfig, signIn, clearOAuth } =
+  const { settings, keyedProviderIds, loading, error, reload, update, setKey, clearKey, setProviderConfig, signIn, clearOAuth } =
     useSettings();
 
   if (loading || !settings) {
     return (
       <Shell onClose={onClose}>
-        <p className="text-sm text-fg-muted">Loading settings…</p>
+        {error ? (
+          <div className="space-y-3">
+            <p className="text-sm text-danger" role="alert">{error}</p>
+            <button type="button" className="btn-accent" onClick={() => void reload()}>Retry</button>
+          </div>
+        ) : <p className="text-sm text-fg-muted" role="status">Loading settings…</p>}
       </Shell>
     );
   }
@@ -26,7 +31,7 @@ export function SettingsPanel({ onClose }: Props) {
   return (
     <Shell onClose={onClose}>
       {error && (
-        <div className="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
+        <div role="alert" className="mb-4 rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
           {error}
         </div>
       )}
@@ -34,8 +39,9 @@ export function SettingsPanel({ onClose }: Props) {
       {/* ── Agent behavior ─────────────────────────────────────────── */}
       <Section title="Agent">
         <div>
-          <label className="field-label">System prompt</label>
+          <label className="field-label" htmlFor="system-prompt">System prompt</label>
           <textarea
+            id="system-prompt"
             className="field-input min-h-[92px] resize-y"
             value={settings.systemPrompt}
             onChange={(e) => void update({ systemPrompt: e.target.value })}
@@ -43,7 +49,7 @@ export function SettingsPanel({ onClose }: Props) {
         </div>
 
         <div className="flex items-center justify-between">
-          <label className="text-sm text-fg">Browser tools</label>
+          <label className="text-sm text-fg" htmlFor="browser-tools">Browser tools</label>
           <Toggle
             checked={settings.toolsEnabled}
             onChange={(v) => void update({ toolsEnabled: v })}
@@ -51,10 +57,11 @@ export function SettingsPanel({ onClose }: Props) {
         </div>
 
         <div>
-          <label className="field-label">
+          <label className="field-label" htmlFor="temperature">
             Temperature — {settings.temperature.toFixed(2)}
           </label>
           <input
+            id="temperature"
             type="range"
             min={0}
             max={2}
@@ -66,8 +73,9 @@ export function SettingsPanel({ onClose }: Props) {
         </div>
 
         <div>
-          <label className="field-label">Max tool iterations</label>
+          <label className="field-label" htmlFor="iterations">Max tool iterations</label>
           <input
+            id="iterations"
             type="number"
             min={1}
             max={30}
@@ -91,11 +99,11 @@ export function SettingsPanel({ onClose }: Props) {
               <ProviderRow
                 key={provider.id}
                 provider={provider}
-                hasKey={!!cfg?.apiKey}
+                hasKey={keyedProviderIds.includes(provider.id)}
                 signedIn={!!cfg?.oauth}
                 accountLabel={cfg?.oauth?.accountLabel}
                 baseUrl={cfg?.baseUrl ?? ''}
-                onSaveKey={(key) => void setKey(provider.id, key)}
+                onSaveKey={(key) => setKey(provider.id, key)}
                 onClearKey={() => void clearKey(provider.id)}
                 onSignIn={(clientId) => signIn(provider.id, clientId)}
                 onClearOAuth={() => void clearOAuth(provider.id)}
@@ -119,7 +127,7 @@ interface ProviderRowProps {
   signedIn: boolean;
   accountLabel?: string;
   baseUrl: string;
-  onSaveKey: (key: string) => void;
+  onSaveKey: (key: string) => Promise<boolean>;
   onClearKey: () => void;
   onSignIn: (clientId?: string) => Promise<boolean>;
   onClearOAuth: () => void;
@@ -140,6 +148,8 @@ function ProviderRow({
 }: ProviderRowProps) {
   const [expanded, setExpanded] = useState(false);
   const [keyDraft, setKeyDraft] = useState('');
+  const [savingKey, setSavingKey] = useState(false);
+  const [keyError, setKeyError] = useState(false);
   // Prefill the base-URL draft with the effective URL (override, else default),
   // so the field shows a real value and Save persists something meaningful —
   // rather than an empty draft over a greyed-out placeholder (the old Bug 4).
@@ -157,9 +167,10 @@ function ProviderRow({
     <div className="rounded-xl border border-border bg-bg-subtle p-3">
       <button
         className="flex w-full items-center justify-between"
+        aria-expanded={expanded}
         onClick={() => setExpanded((v) => !v)}
       >
-        <span className="flex items-center gap-2 text-sm font-medium text-fg">
+        <span className="flex min-w-0 flex-wrap items-center gap-2 text-left text-sm font-medium text-fg">
           {provider.label}
           {connected ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[10px] font-medium text-success">
@@ -200,7 +211,7 @@ function ProviderRow({
           {/* ── API key ───────────────────────────────────────────────── */}
           {provider.requiresKey && (
             <div>
-              <label className="field-label">
+              <label className="field-label" htmlFor={`key-${provider.id}`}>
                 API key
                 {activeMethod === 'API key' && (
                   <span className="ml-2 rounded bg-accent/15 px-1.5 py-0.5 text-[9px] font-medium normal-case text-accent">
@@ -210,25 +221,34 @@ function ProviderRow({
               </label>
               <div className="flex gap-2">
                 <input
+                  id={`key-${provider.id}`}
                   type="password"
                   className="field-input font-mono"
                   placeholder={hasKey ? '•••••••••• (saved)' : 'Paste key…'}
                   value={keyDraft}
-                  onChange={(e) => setKeyDraft(e.target.value)}
+                  onChange={(e) => { setKeyDraft(e.target.value); setKeyError(false); }}
                   autoComplete="off"
                   spellCheck={false}
                 />
                 <button
                   className="btn-accent shrink-0"
-                  disabled={!keyDraft.trim()}
-                  onClick={() => {
-                    onSaveKey(keyDraft.trim());
-                    setKeyDraft('');
+                  disabled={savingKey || !keyDraft.trim()}
+                  onClick={async () => {
+                    setSavingKey(true);
+                    setKeyError(false);
+                    try {
+                      const saved = await onSaveKey(keyDraft.trim());
+                      if (saved) setKeyDraft(current => current === keyDraft ? '' : current);
+                      else setKeyError(true);
+                    } finally {
+                      setSavingKey(false);
+                    }
                   }}
                 >
-                  Save
+                  {savingKey ? 'Saving…' : 'Save'}
                 </button>
               </div>
+              {keyError && <p role="alert" className="mt-1 text-xs text-danger">Key not saved. Check it and try again.</p>}
               <div className="mt-1.5 flex items-center gap-3">
                 {hasKey && (
                   <button className="text-xs text-danger hover:underline" onClick={onClearKey}>
@@ -251,10 +271,11 @@ function ProviderRow({
 
           {/* ── Base URL override ─────────────────────────────────────── */}
           <div>
-            <label className="field-label">Base URL</label>
+            <label className="field-label" htmlFor={`url-${provider.id}`}>Base URL</label>
             <div className="flex gap-2">
               <input
                 className="field-input font-mono"
+                id={`url-${provider.id}`}
                 placeholder={provider.defaultBaseUrl}
                 value={urlDraft}
                 onChange={(e) => setUrlDraft(e.target.value)}
@@ -335,6 +356,7 @@ function SignInBlock({
             <div>
               <input
                 className="field-input font-mono text-xs"
+                aria-label="Google OAuth client ID"
                 placeholder="Google OAuth client ID"
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
@@ -393,16 +415,17 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Toggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <button
+      id="browser-tools"
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className={`relative h-6 w-11 rounded-full transition-colors ${
-        checked ? 'bg-accent' : 'bg-bg-input'
+      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors motion-reduce:transition-none ${
+        checked ? 'bg-accent' : 'bg-fg-subtle'
       }`}
     >
       <span
-        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
-          checked ? 'translate-x-[22px]' : 'translate-x-0.5'
+        className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full transition-transform motion-reduce:transition-none ${
+          checked ? 'translate-x-5 bg-accent-fg' : 'translate-x-0 bg-bg'
         }`}
       />
     </button>

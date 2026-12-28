@@ -124,3 +124,34 @@ test('a disconnected worker does not trap the UI in an unhandled rejection', asy
   p.fail(1);
   await assert.doesNotReject(change);
 });
+
+test('settings replies preserve connection indicators without returning credentials', async () => {
+  const { worker } = storage();
+  const provider = {
+    apiKey: 'fixture-only',
+    oauth: { accessToken: 'example', refreshToken: 'example', accountLabel: 'Demo' },
+    baseUrl: 'https://provider.invalid/v1',
+    extraHeaders: { 'X-Example': 'credential' },
+  };
+  const saved = await worker.saveSettings({ providers: { custom: provider } });
+  const reply = worker.panelSettings(saved);
+  assert.equal(reply.ok, true);
+  assert.deepEqual([...reply.keyedProviderIds], ['custom']);
+  assert.deepEqual(structuredClone(reply.settings.providers.custom), {
+    apiKey: '', oauth: { accessToken: '', accountLabel: 'Demo' }, baseUrl: provider.baseUrl,
+  });
+  assert.deepEqual(structuredClone((await worker.getSettings()).providers.custom), provider);
+  const cleared = await worker.clearProviderKey('custom');
+  assert.equal(worker.panelSettings(cleared).keyedProviderIds.length, 0);
+});
+
+test('the panel can distinguish a rejected save from an accepted retry', async () => {
+  const p = panel();
+  p.reply(0, '');
+  const failed = p.hook.setKey('custom', 'fixture');
+  p.fail(1);
+  assert.equal(await failed, false);
+  const retried = p.hook.setKey('custom', 'fixture');
+  p.reply(2, '');
+  assert.equal(await retried, true);
+});

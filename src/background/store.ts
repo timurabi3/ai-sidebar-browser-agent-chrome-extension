@@ -181,16 +181,15 @@ export function clearProviderKey(providerId: string): Promise<Settings> {
 
 /**
  * Strip secrets (API keys AND OAuth tokens) from a settings object before it
- * goes anywhere non-essential (the panel snapshot). We keep non-secret config
- * (baseUrl, extraHeaders) and a boolean-ish marker so the UI can still show
- * "connected" without ever receiving the secret values.
+ * sending a snapshot or settings reply. The UI needs the editable endpoint
+ * and connection state, never the saved credentials or custom headers.
  */
 export function redactSettings(settings: Settings): Settings {
   const providers: Record<string, ProviderConfig> = {};
   for (const [id, cfg] of Object.entries(settings.providers)) {
     providers[id] = {
-      ...cfg,
-      apiKey: '', // never expose the key
+      baseUrl: cfg.baseUrl,
+      apiKey: '',
       // Preserve whether an OAuth connection exists (+ its label) but drop tokens.
       oauth: cfg.oauth
         ? { accessToken: '', accountLabel: cfg.oauth.accountLabel }
@@ -198,6 +197,15 @@ export function redactSettings(settings: Settings): Settings {
     };
   }
   return { ...settings, providers };
+}
+
+/** Return only the connection indicators the settings UI needs. */
+export function panelSettings(settings: Settings) {
+  return {
+    ok: true as const,
+    settings: redactSettings(settings),
+    keyedProviderIds: Object.keys(settings.providers).filter((id) => Boolean(settings.providers[id]?.apiKey)),
+  };
 }
 
 /** Provider ids that are usable — have a non-empty key OR an OAuth connection. */

@@ -82,7 +82,7 @@ export type SettingsRpc =
   | { type: 'settings:signIn'; providerId: string; clientId?: string };
 
 export type SettingsRpcResponse =
-  | { ok: true; settings: Settings }
+  | { ok: true; settings: Settings; keyedProviderIds: string[] }
   | { ok: false; error: string };
 
 // ── Worker → Content (tool execution RPC via chrome.tabs.sendMessage) ─────────

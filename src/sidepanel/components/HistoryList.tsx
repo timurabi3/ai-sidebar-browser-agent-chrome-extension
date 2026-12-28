@@ -17,19 +17,31 @@ interface Props {
 export function HistoryList({ conversations, activeId, onNew, onSwitch, onDelete }: Props) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const onDocClick = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
     };
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      setOpen(false);
+      triggerRef.current?.focus();
+    };
     document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onEscape);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onEscape);
+    };
   }, [open]);
 
   return (
     <div ref={rootRef} className="relative">
       <button
+        ref={triggerRef}
         className="icon-btn"
         onClick={() => setOpen((v) => !v)}
         title="Chat history"
@@ -40,7 +52,7 @@ export function HistoryList({ conversations, activeId, onNew, onSwitch, onDelete
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-30 mt-1.5 w-72 rounded-xl border border-border bg-bg-elevated py-1.5 shadow-panel animate-fade-in">
+        <div className="absolute right-0 top-full z-30 mt-1.5 w-72 max-w-[calc(100vw-4rem)] rounded-xl border border-border bg-bg-elevated py-1.5 shadow-panel animate-fade-in">
           <div className="px-1.5 pb-1">
             <button
               className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm text-fg transition-colors hover:bg-bg-input"

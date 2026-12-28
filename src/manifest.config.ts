@@ -6,7 +6,7 @@ import { defineManifest } from '@crxjs/vite-plugin';
 export default defineManifest({
   manifest_version: 3,
   name: 'AI Sidebar — Browser Agent',
-  version: '1.0.1',
+  version: '1.0.2',
   description:
     'A deeply-integrated AI side panel with full browser-agent control over the DOM.',
 

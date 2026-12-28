@@ -27,14 +27,14 @@
   --bg-input: 240 238 231;
   --fg: 38 36 33;
   --fg-muted: 98 94 87;
-  --fg-subtle: 146 141 132;
+  --fg-subtle: 108 104 96;
   --border: 228 224 214;
   --border-strong: 208 203 191;
-  --accent: 198 93 59; /* Claude terracotta */
+  --accent: 153 65 34; /* Claude terracotta */
   --accent-fg: 255 255 255;
-  --accent-hover: 178 82 51;
-  --danger: 192 58 58;
-  --success: 60 155 108;
+  --accent-hover: 132 55 27;
+  --danger: 165 44 44;
+  --success: 24 108 67;
 }
 
 /* Dark theme — warm near-black with a faint brown undertone, matching the
@@ -46,14 +46,14 @@
   --bg-input: 51 48 45;
   --fg: 240 238 233;
   --fg-muted: 168 163 154;
-  --fg-subtle: 122 117 109;
+  --fg-subtle: 163 156 145;
   --border: 58 55 51;
   --border-strong: 78 74 69;
-  --accent: 214 122 90; /* Claude terracotta on dark */
+  --accent: 241 154 123; /* Claude terracotta on dark */
   --accent-fg: 28 26 24;
   --accent-hover: 224 136 105;
-  --danger: 228 110 110;
-  --success: 96 190 142;
+  --danger: 248 144 144;
+  --success: 115 207 159;
 }
 
 @layer base {

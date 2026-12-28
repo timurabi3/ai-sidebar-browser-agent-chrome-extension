@@ -1,4 +1,5 @@
 import type { Conversation, PageContext } from '../../lib/types';
+import type { Draft, DraftEvent } from '../state/drafts';
 import { getProviderDefinition } from '../../lib/providers';
 import { AlertIcon, CloseIcon } from './Icons';
 import { Composer } from './Composer';
@@ -9,6 +10,8 @@ import { TopBar } from './TopBar';
 // Composes the whole chat surface from presentational parts. Receives state and
 // action callbacks from App — no message-passing or fetch logic lives here.
 interface Props {
+  draft: Draft;
+  onDraft: (event: DraftEvent) => void;
   conversation: Conversation;
   conversations: Conversation[];
   activeProviderId: string;
@@ -82,7 +85,15 @@ export function ChatView(props: Props) {
         </div>
       )}
 
-      <Composer busy={busy} onSend={onSend} onStop={onStop} onAttach={onAttach} />
+      <Composer
+        key={conversation.id}
+        draft={props.draft}
+        onDraft={props.onDraft}
+        busy={busy}
+        onSend={onSend}
+        onStop={onStop}
+        onAttach={onAttach}
+      />
     </div>
   );
 }

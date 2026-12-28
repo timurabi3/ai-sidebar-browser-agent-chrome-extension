@@ -8,6 +8,7 @@ import type { Settings } from '../../lib/types';
 export function useSettings() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [loading, setLoading] = useState(true);
+  const [keyedProviderIds, setKeyedProviderIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   // Every RPC returns the complete settings object. A late reply must not
@@ -18,7 +19,10 @@ export function useSettings() {
     try {
       const result = await sendSettingsRpc(message);
       if (id === latest.current) {
-        if (result.ok) setSettings(result.settings);
+        if (result.ok) {
+          setSettings(result.settings);
+          setKeyedProviderIds(result.keyedProviderIds ?? []);
+        }
         setError(result.ok ? null : result.error);
       }
       return result.ok;
@@ -45,7 +49,7 @@ export function useSettings() {
   }, [request]);
 
   const setKey = useCallback(async (providerId: string, apiKey: string) => {
-    await request({ type: 'settings:setKey', providerId, apiKey });
+    return request({ type: 'settings:setKey', providerId, apiKey });
   }, [request]);
 
   const clearKey = useCallback(async (providerId: string) => {
@@ -80,6 +84,7 @@ export function useSettings() {
 
   return {
     settings,
+    keyedProviderIds,
     loading,
     error,
     reload: load,

@@ -1,7 +1,7 @@
 {
   "name": "ai-sidebar-browser-agent",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "type": "module",
   "description": "High-End AI Sidebar & Browser Agent — Manifest V3 Chrome extension (Vite + React + TS + Tailwind).",
   "scripts": {

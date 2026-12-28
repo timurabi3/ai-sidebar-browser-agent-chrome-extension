@@ -1,13 +1,19 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useReducer, useState } from 'react';
 import { sendSettingsRpc } from '../lib/messaging';
 import { ChatView } from './components/ChatView';
 import { SettingsPanel } from './components/SettingsPanel';
+import { emptyDraft, reduceDrafts } from './state/drafts';
 import { usePanelPort } from './state/usePanelPort';
 
 // Top-level shell. Owns only view routing (chat vs settings) and wiring the port
 // state to the ChatView. All streaming/message logic lives in usePanelPort.
 export default function App() {
   const [state, actions] = usePanelPort();
+  const [drafts, dispatchDraft] = useReducer(reduceDrafts, new Map());
+  useEffect(() => {
+    dispatchDraft({ retain: state.conversations.map((chat) => chat.id) });
+  }, [state.conversations]);
+
   // Initial view: chat, unless a ?view=settings deep-link is present (used by the
   // dev preview and future "open settings" links). No effect in the extension.
   const [view, setView] = useState<'chat' | 'settings'>(() =>
@@ -47,8 +53,11 @@ export default function App() {
     );
   }
 
+  const id = state.conversation.id;
   return (
     <ChatView
+      draft={drafts.get(id) ?? emptyDraft}
+      onDraft={(event) => dispatchDraft({ id, event })}
       conversation={state.conversation}
       conversations={state.conversations}
       activeProviderId={state.settings.activeProviderId}
