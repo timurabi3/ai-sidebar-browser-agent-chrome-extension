@@ -4,8 +4,8 @@ set -euo pipefail
 EXT_NAME="AI Sidebar"
 REPO="timurabi3/ai-sidebar-browser-agent-chrome-extension"
 DEST="${INSTALL_DIR:-$HOME/Downloads/ai-sidebar}"
-FALLBACK_URL="https://github.com/${REPO}/releases/download/v1.0.0/ai-sidebar-chrome-extension.zip"
-FALLBACK_SHA256="d6183df8bbf51f5879852d0f6e3bb63e2f488ac13c13e49bd863370585140d42"
+FALLBACK_URL="https://github.com/${REPO}/releases/download/v1.0.1/ai-sidebar-chrome-extension.zip"
+FALLBACK_SHA256="f8218af24bf56b6bea2b47a86303e647ff326160bfe69811155c68c11e36d8f3"
 
 # Never delete a caller-supplied path. Build beside the final folder so that a
 # failed download, unpack or validation leaves the existing install alone.
