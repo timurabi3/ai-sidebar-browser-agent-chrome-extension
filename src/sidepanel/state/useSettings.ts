@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { sendSettingsRpc } from '../../lib/messaging';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { sendSettingsRpc, type SettingsRpc } from '../../lib/messaging';
 import type { Settings } from '../../lib/types';
 
 // Hook backing the settings screen. Talks to the worker over the one-shot
@@ -10,70 +10,72 @@ export function useSettings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Every RPC returns the complete settings object. A late reply must not
+  // replace a more recent edit, even when two different controls changed.
+  const latest = useRef(0);
+  const request = useCallback(async (message: SettingsRpc) => {
+    const id = ++latest.current;
+    try {
+      const result = await sendSettingsRpc(message);
+      if (id === latest.current) {
+        if (result.ok) setSettings(result.settings);
+        setError(result.ok ? null : result.error);
+      }
+      return result.ok;
+    } catch {
+      if (id === latest.current) setError('Settings unavailable. Reopen the panel and try again.');
+      return false;
+    }
+  }, []);
+
   const load = useCallback(async () => {
     setLoading(true);
-    const res = await sendSettingsRpc({ type: 'settings:get' });
-    if (res.ok) setSettings(res.settings);
-    else setError(res.error);
+    await request({ type: 'settings:get' });
     setLoading(false);
-  }, []);
+  }, [request]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   const update = useCallback(async (patch: Partial<Settings>) => {
-    const res = await sendSettingsRpc({ type: 'settings:update', patch });
-    if (res.ok) setSettings(res.settings);
-    else setError(res.error);
-  }, []);
+    // Controlled inputs must reflect every keystroke before the worker replies.
+    setSettings(current => current ? { ...current, ...patch } : current);
+    await request({ type: 'settings:update', patch });
+  }, [request]);
 
   const setKey = useCallback(async (providerId: string, apiKey: string) => {
-    const res = await sendSettingsRpc({ type: 'settings:setKey', providerId, apiKey });
-    if (res.ok) setSettings(res.settings);
-    else setError(res.error);
-  }, []);
+    await request({ type: 'settings:setKey', providerId, apiKey });
+  }, [request]);
 
   const clearKey = useCallback(async (providerId: string) => {
-    const res = await sendSettingsRpc({ type: 'settings:clearKey', providerId });
-    if (res.ok) setSettings(res.settings);
-    else setError(res.error);
-  }, []);
+    await request({ type: 'settings:clearKey', providerId });
+  }, [request]);
 
   // Patch non-secret provider config (baseUrl, extraHeaders) — never the key.
   const setProviderConfig = useCallback(
     async (providerId: string, config: { baseUrl?: string }) => {
-      const res = await sendSettingsRpc({
+      await request({
         type: 'settings:setProviderConfig',
         providerId,
         config,
       });
-      if (res.ok) setSettings(res.settings);
-      else setError(res.error);
     },
-    [],
+    [request],
   );
 
   const clearOAuth = useCallback(async (providerId: string) => {
-    const res = await sendSettingsRpc({ type: 'settings:clearOAuth', providerId });
-    if (res.ok) setSettings(res.settings);
-    else setError(res.error);
-  }, []);
+    await request({ type: 'settings:clearOAuth', providerId });
+  }, [request]);
 
   // Trigger the interactive sign-in flow (runs in the worker). Returns true on
   // success so the caller can reflect connect state; sets error otherwise.
   const signIn = useCallback(
     async (providerId: string, clientId?: string): Promise<boolean> => {
       setError(null);
-      const res = await sendSettingsRpc({ type: 'settings:signIn', providerId, clientId });
-      if (res.ok) {
-        setSettings(res.settings);
-        return true;
-      }
-      setError(res.error);
-      return false;
+      return request({ type: 'settings:signIn', providerId, clientId });
     },
-    [],
+    [request],
   );
 
   return {

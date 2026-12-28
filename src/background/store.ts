@@ -42,22 +42,41 @@ export const DEFAULT_SETTINGS: Settings = {
 
 // ── Settings ─────────────────────────────────────────────────────────────────
 
-export async function getSettings(): Promise<Settings> {
+// Keep each read-modify-write transaction together, including reads made
+// immediately after reopening the panel. A failed operation releases the queue.
+function serialQueue() {
+  let tail = Promise.resolve();
+  return function enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const result = tail.then(task);
+    tail = result.then(() => undefined, () => undefined);
+    return result;
+  };
+}
+
+const withSettingsLock = serialQueue();
+
+export function getSettings(): Promise<Settings> {
+  return withSettingsLock(readSettings);
+}
+
+async function readSettings(): Promise<Settings> {
   const raw = await chrome.storage.local.get(SETTINGS_KEY);
   const stored = raw[SETTINGS_KEY] as Partial<Settings> | undefined;
   return { ...DEFAULT_SETTINGS, ...(stored ?? {}), providers: stored?.providers ?? {} };
 }
 
-export async function saveSettings(patch: Partial<Settings>): Promise<Settings> {
-  const current = await getSettings();
-  // Never let a patch clobber the providers map wholesale unless intended.
-  const next: Settings = {
-    ...current,
-    ...patch,
-    providers: patch.providers ?? current.providers,
-  };
-  await chrome.storage.local.set({ [SETTINGS_KEY]: next });
-  return next;
+export function saveSettings(patch: Partial<Settings>): Promise<Settings> {
+  return withSettingsLock(async () => {
+    const current = await readSettings();
+    // Never let a patch clobber the providers map wholesale unless intended.
+    const next: Settings = {
+      ...current,
+      ...patch,
+      providers: patch.providers ?? current.providers,
+    };
+    await chrome.storage.local.set({ [SETTINGS_KEY]: next });
+    return next;
+  });
 }
 
 /**
@@ -73,50 +92,56 @@ export function sanitizeApiKey(raw: string): string {
     .trim();
 }
 
-export async function setProviderKey(
+export function setProviderKey(
   providerId: string,
   apiKey: string,
 ): Promise<Settings> {
-  const current = await getSettings();
-  const existing: ProviderConfig = current.providers[providerId] ?? { apiKey: '' };
-  const next: Settings = {
-    ...current,
-    providers: {
-      ...current.providers,
-      [providerId]: { ...existing, apiKey: sanitizeApiKey(apiKey) },
-    },
-  };
-  await chrome.storage.local.set({ [SETTINGS_KEY]: next });
-  return next;
+  return withSettingsLock(async () => {
+    const current = await readSettings();
+    const existing: ProviderConfig = current.providers[providerId] ?? { apiKey: '' };
+    const next: Settings = {
+      ...current,
+      providers: {
+        ...current.providers,
+        [providerId]: { ...existing, apiKey: sanitizeApiKey(apiKey) },
+      },
+    };
+    await chrome.storage.local.set({ [SETTINGS_KEY]: next });
+    return next;
+  });
 }
 
 /** Set/replace OAuth tokens for a provider (never touches the apiKey). */
-export async function setProviderOAuth(
+export function setProviderOAuth(
   providerId: string,
   oauth: OAuthTokens,
 ): Promise<Settings> {
-  const current = await getSettings();
-  const existing: ProviderConfig = current.providers[providerId] ?? { apiKey: '' };
-  const next: Settings = {
-    ...current,
-    providers: { ...current.providers, [providerId]: { ...existing, oauth } },
-  };
-  await chrome.storage.local.set({ [SETTINGS_KEY]: next });
-  return next;
+  return withSettingsLock(async () => {
+    const current = await readSettings();
+    const existing: ProviderConfig = current.providers[providerId] ?? { apiKey: '' };
+    const next: Settings = {
+      ...current,
+      providers: { ...current.providers, [providerId]: { ...existing, oauth } },
+    };
+    await chrome.storage.local.set({ [SETTINGS_KEY]: next });
+    return next;
+  });
 }
 
 /** Disconnect a provider's sign-in (never touches the apiKey). */
-export async function clearProviderOAuth(providerId: string): Promise<Settings> {
-  const current = await getSettings();
-  const existing = current.providers[providerId];
-  if (!existing) return current;
-  const { oauth: _drop, ...rest } = existing;
-  const next: Settings = {
-    ...current,
-    providers: { ...current.providers, [providerId]: rest },
-  };
-  await chrome.storage.local.set({ [SETTINGS_KEY]: next });
-  return next;
+export function clearProviderOAuth(providerId: string): Promise<Settings> {
+  return withSettingsLock(async () => {
+    const current = await readSettings();
+    const existing = current.providers[providerId];
+    if (!existing) return current;
+    const { oauth: _drop, ...rest } = existing;
+    const next: Settings = {
+      ...current,
+      providers: { ...current.providers, [providerId]: rest },
+    };
+    await chrome.storage.local.set({ [SETTINGS_KEY]: next });
+    return next;
+  });
 }
 
 /**
@@ -124,30 +149,34 @@ export async function clearProviderOAuth(providerId: string): Promise<Settings> 
  * accept `apiKey` — the type excludes it — so a base-URL save can never wipe the
  * key. This was the original Bug 1/Bug 4 root cause.
  */
-export async function setProviderConfig(
+export function setProviderConfig(
   providerId: string,
   config: Partial<Omit<ProviderConfig, 'apiKey' | 'oauth'>>,
 ): Promise<Settings> {
-  const current = await getSettings();
-  const existing: ProviderConfig = current.providers[providerId] ?? { apiKey: '' };
-  const next: Settings = {
-    ...current,
-    providers: {
-      ...current.providers,
-      [providerId]: { ...existing, ...config },
-    },
-  };
-  await chrome.storage.local.set({ [SETTINGS_KEY]: next });
-  return next;
+  return withSettingsLock(async () => {
+    const current = await readSettings();
+    const existing: ProviderConfig = current.providers[providerId] ?? { apiKey: '' };
+    const next: Settings = {
+      ...current,
+      providers: {
+        ...current.providers,
+        [providerId]: { ...existing, ...config },
+      },
+    };
+    await chrome.storage.local.set({ [SETTINGS_KEY]: next });
+    return next;
+  });
 }
 
-export async function clearProviderKey(providerId: string): Promise<Settings> {
-  const current = await getSettings();
-  const providers = { ...current.providers };
-  if (providers[providerId]) providers[providerId] = { ...providers[providerId], apiKey: '' };
-  const next: Settings = { ...current, providers };
-  await chrome.storage.local.set({ [SETTINGS_KEY]: next });
-  return next;
+export function clearProviderKey(providerId: string): Promise<Settings> {
+  return withSettingsLock(async () => {
+    const current = await readSettings();
+    const providers = { ...current.providers };
+    if (providers[providerId]) providers[providerId] = { ...providers[providerId], apiKey: '' };
+    const next: Settings = { ...current, providers };
+    await chrome.storage.local.set({ [SETTINGS_KEY]: next });
+    return next;
+  });
 }
 
 /**
@@ -192,16 +221,7 @@ interface ConversationStore {
  * interleaved load→mutate→save would silently drop the earlier write. The lock
  * makes every mutation atomic relative to the others.
  */
-let lock: Promise<unknown> = Promise.resolve();
-
-function withLock<T>(task: () => Promise<T>): Promise<T> {
-  const run = lock.then(task, task);
-  lock = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  return run;
-}
+const withLock = serialQueue();
 
 export function createEmptyConversation(): Conversation {
   const now = Date.now();
