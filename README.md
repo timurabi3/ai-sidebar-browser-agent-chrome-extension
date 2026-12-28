@@ -50,7 +50,9 @@ Every action the model takes shows up as a **tool card** in the chat, so you see
 
 Plus any **OpenAI-compatible** server: Ollama, LM Studio, vLLM — anything you run locally.
 
-> 🔒 API keys stay in Chrome's local storage and only the extension's background worker uses them. They never get sent to web pages. Details in [PRIVACY.md](PRIVACY.md).
+> Chrome stores chats and credentials locally. Sending a message shares the conversation context with the configured provider, including page text or tool results added to the chat. Start a new chat before changing providers if you want to keep earlier context separate. Read the [privacy details](PRIVACY.md).
+
+Unsent drafts and page attachments stay with each chat while the panel is open. Closing the panel discards drafts. If a key fails to save, the field keeps your entry for a retry.
 
 ## Install (one-liner)
 

@@ -1,68 +1,63 @@
-# Privacy Policy — AI Sidebar (Browser Agent)
+# AI Sidebar privacy
 
-_Last updated: 2026-07-19_
+Updated 28 December 2026 for version 1.0.2.
 
-AI Sidebar — Browser Agent ("the extension") is a Chrome extension that provides
-an AI chat side panel with browser-automation tools. This policy describes what
-data the extension handles and where it goes.
+AI Sidebar is a Chrome extension. You choose the AI service or local model
+that receives your requests. The extension has no intermediary server,
+analytics, advertising or account system of its own.
 
-## The short version
+## What stays in Chrome
 
-- **We operate no servers and collect nothing.** The extension has no backend,
-  no telemetry, no analytics, and no accounts of its own.
-- **Your API keys stay on your device.** Keys and sign-in tokens are stored in
-  Chrome's local extension storage (`chrome.storage.local`) and are only ever
-  sent to the AI provider they belong to, to authenticate your requests.
-- **Your chats stay on your device**, except that message content (and page
-  content you ask the agent to read) is sent to the **AI provider you selected**
-  in settings (e.g. OpenAI, Anthropic, Google, OpenRouter, DeepSeek, Moonshot,
-  MiniMax, Zhipu, or your own local/self-hosted endpoint) in order to generate
-  responses. That transmission happens directly from your browser to the
-  provider — nothing passes through us.
+Chrome's local extension storage (`chrome.storage.local`) holds these records.
 
-## Data the extension stores locally
+- Saved chats, including the active conversation, messages, attached page
+  content and tool results, so you can reopen conversations.
+- Your provider and model selections, server addresses, system prompt and
+  other settings.
+- API keys and provider sign-in credentials you add. Local storage is part
+  of your browser profile. Treat copies of that profile as sensitive.
 
-| Data | Where | Why |
-|---|---|---|
-| Provider API keys / OAuth tokens | `chrome.storage.local` (device only) | Authenticate your requests to the provider you configured |
-| Chat history (one active conversation) | `chrome.storage.local` (device only) | Show your conversation when you reopen the panel |
-| Settings (model, system prompt, temperature, base URLs) | `chrome.storage.local` (device only) | Remember your configuration |
+Each chat keeps its unsent draft and pending page attachment in panel memory
+while the panel is open. Closing the panel discards those drafts. The settings
+interface shows whether a provider is connected. It does not need a copy of
+your saved key, tokens or custom authorization headers.
 
-You can delete all of this at any time by clearing the conversation in the
-panel, removing keys in Settings, or uninstalling the extension.
+## When information leaves your browser
 
-## Data sent to third parties
+Sending a message passes the selected conversation context and system
+instructions to the configured endpoint. Your provider receives the
+credentials needed for its requests. A custom base URL can change where
+information goes, so check the address before adding credentials. Switching
+providers within an existing conversation can send earlier messages and
+tool results to the new provider. Start a new chat for separate context.
 
-Only one category of transmission exists: when you send a message (or the agent
-reads the current page as part of answering you), the conversation content —
-which may include text extracted from the page you are on — is sent to the AI
-provider **you chose and configured yourself**, using **your own** API key or
-sign-in. Each provider processes that data under its own privacy policy.
-The extension never sends data to any endpoint other than the provider base URL
-configured in your settings.
+Attaching a page adds its title, URL and available visible text to your
+message. A restricted page may supply only a title and URL. With **Browser
+tools** enabled, the model can request actions such as reading a tab,
+following a link or entering text. Results can be included in subsequent
+model requests. Sites you interact with can receive visits or submitted
+content. Turn off Browser tools in Settings for a chat without those actions.
+You can still attach a page yourself.
 
-## What the extension does NOT do
+Optional sign-in uses Chrome's identity flow and the selected provider's
+authentication service, such as Google or OpenRouter. Each provider and
+site handles information under its own policies.
 
-- No collection of browsing history.
-- No ads, no tracking, no fingerprinting, no analytics SDKs.
-- No sale or sharing of any data with anyone.
-- No remote code: all code ships inside the extension package.
+## Permissions and controls
 
-## Permissions, briefly
+The extension uses Chrome's side panel, local storage and identity features.
+Tab, active tab, scripting and broad site access (`<all_urls>`) allow the
+extension to inspect pages and carry out browser actions. A content script
+loads on eligible pages. Chrome limits access to some protected pages.
 
-The extension requests broad host access (`<all_urls>`) and scripting solely so
-the agent can read and interact with the page **you are currently viewing when
-you invoke it**. Page content is only read when you ask the agent to do
-something, and it is only shared with your configured AI provider as described
-above.
-
-## Security notes
-
-Chrome extensions have no hardware-backed secret store; API keys in
-`chrome.storage.local` are stored unencrypted, readable by anyone with access
-to your browser profile. The extension confines keys to its background service
-worker — they are never exposed to web pages or content scripts.
+Use chat history to delete a conversation. In Settings, remove a saved key
+or disconnect a provider. Uninstalling the extension removes its local
+extension data. Local deletion does not retract data already sent to a
+service. Use the provider's controls to revoke credentials or manage
+its retained data.
 
 ## Contact
 
-Questions or concerns: open an issue on this repository.
+[Open an issue](https://github.com/timurabi3/ai-sidebar-browser-agent-chrome-extension/issues).
+Issues are public. Leave out keys, tokens, private URLs, screenshots with
+personal information and chat contents.
